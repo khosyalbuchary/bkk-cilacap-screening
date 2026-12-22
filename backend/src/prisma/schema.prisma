@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ScreeningStatus {
+  PENDING
+  VERIFIED
+  COMPLETED
+  CANCELLED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ClearanceStatus {
+  CLEARED
+  NEED_FOLLOW_UP
+  PENDING_LAB
+}
+
+model User {
+  id          String          @id @default(cuid())
+  email       String          @unique
+  password    String
+  fullName    String
+  nik         String?         @unique
+  phone       String?
+  role        Role            @default(USER)
+  screenings  Screening[]
+  tickets     SupportTicket[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model MedicalService {
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  title           String
+  category        String
+  description     String
+  estimatedTime   String
+  price           Int         @default(0)
+  isActive        Boolean     @default(true)
+  screenings      Screening[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model QuarantinePost {
+  id              String      @id @default(cuid())
+  code            String      @unique
+  name            String
+  address         String
+  doctorInCharge  String
+  dailyQuota      Int         @default(20)
+  screenings      Screening[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Screening {
+  id              String          @id @default(cuid())
+  nik             String
+  fullName        String
+  email           String
+  phone           String
+  category        String
+  symptomsJson    String
+  aiSummary       String?
+  riskLevel       RiskLevel       @default(LOW)
+  visitDate       DateTime
+  timeSlot        String
+  status          ScreeningStatus @default(PENDING)
+
+  userId          String?
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  serviceId       String?
+  service         MedicalService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  postId          String
+  post            QuarantinePost  @relation(fields: [postId], references: [id], onDelete: Restrict)
+
+  certificate     Certificate?
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([nik])
+  @@index([visitDate])
+  @@index([postId])
+}
+
+model Certificate {
+  id              String          @id @default(cuid())
+  certNumber      String          @unique
+  qrPayload       String          @unique
+  clearanceStatus ClearanceStatus @default(PENDING_LAB)
+  issuedAt        DateTime        @default(now())
+  validUntil      DateTime
+
+  screeningId     String          @unique
+  screening       Screening       @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model SupportTicket {
+  id          String   @id @default(cuid())
+  fullName    String
+  email       String
+  message     String
+  isResolved  Boolean  @default(false)
+
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
